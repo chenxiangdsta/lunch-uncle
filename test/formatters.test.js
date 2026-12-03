@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   formatForecast,
   formatBusArrivals,
+  formatPlaces,
+  CT_HUB_2,
   haversineMetres,
 } from "../src/tools.js";
 
@@ -54,4 +56,22 @@ test("haversineMetres measures CT Hub 2 to Lavender MRT at under 600 m", () => {
   const lavenderMrt = { latitude: 1.3073, longitude: 103.8631 };
   const distance = haversineMetres(ctHub2, lavenderMrt);
   assert.ok(distance > 400 && distance < 550, `got ${distance}`);
+});
+
+test("formatPlaces drops places beyond walking distance and sorts by distance", () => {
+  const at = (dLat) => ({
+    latitude: CT_HUB_2.latitude + dLat,
+    longitude: CT_HUB_2.longitude,
+  });
+  const places = [
+    { displayName: { text: "Far" }, location: at(0.02) }, // ~2.2 km
+    { displayName: { text: "Mid" }, location: at(0.005) }, // ~555 m
+    { displayName: { text: "Near" }, location: at(0.001) }, // ~111 m
+    { displayName: { text: "No location" } },
+  ];
+  const result = formatPlaces(places, CT_HUB_2);
+  assert.deepEqual(
+    result.map((p) => p.name),
+    ["Near", "Mid"],
+  );
 });

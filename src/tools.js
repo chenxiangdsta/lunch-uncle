@@ -100,7 +100,10 @@ export async function executeTool(name, args, env) {
 // ---------------------------------------------------------------------------
 
 async function findLunchPlaces({ query, open_now = false }, env) {
-  const centre = { latitude: 1.3236, longitude: 103.9273 };
+  if (!env.GOOGLE_PLACES_API_KEY) {
+    return { error: "Places search is not configured" };
+  }
+  const centre = CT_HUB_2;
 
   const body = {
     textQuery: query,
@@ -132,14 +135,19 @@ async function findLunchPlaces({ query, open_now = false }, env) {
 }
 
 /**
- * Shape Places API results into the fields Uncle needs.
+ * Shape Places API results into the fields Uncle needs. Places beyond
+ * walking distance are dropped and the rest are sorted nearest first.
  */
-export function formatPlaces(places, origin) {
-  return places.map(({ displayName, rating, location }) => ({
-    name: displayName?.text ?? "Unnamed",
-    rating: rating ?? null,
-    distance_m: Math.round(haversineMetres(origin, location)),
-  }));
+export function formatPlaces(places, origin, maxDistance = SEARCH_RADIUS_METRES) {
+  return places
+    .filter((p) => p.location)
+    .map(({ displayName, rating, location }) => ({
+      name: displayName?.text ?? "Unnamed",
+      rating: rating ?? null,
+      distance_m: Math.round(haversineMetres(origin, location)),
+    }))
+    .filter((p) => p.distance_m <= maxDistance)
+    .sort((a, b) => a.distance_m - b.distance_m);
 }
 
 /**
