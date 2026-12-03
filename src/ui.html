@@ -77,8 +77,13 @@
         const data = await res.json();
         const reply = data.reply ?? data.error ?? "No reply.";
         thinking.textContent = reply;
-        history.push({ role: "user", content: message });
-        history.push({ role: "assistant", content: reply });
+        // Only real replies go into history, not error messages.
+        if (res.ok && typeof data.reply === "string") {
+          history.push({ role: "user", content: message });
+          history.push({ role: "assistant", content: reply });
+          // Keep history within the server's cap.
+          if (history.length > 20) history.splice(0, history.length - 20);
+        }
       } catch (err) {
         thinking.textContent = "Cannot reach Uncle. Try again.";
       } finally {
