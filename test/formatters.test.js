@@ -75,3 +75,16 @@ test("formatPlaces drops places beyond walking distance and sorts by distance", 
     ["Near", "Mid"],
   );
 });
+
+test("formatBusArrivals drops buses that already left", () => {
+  const payload = {
+    services: [
+      { no: "107", next: { duration_ms: -65012 }, subsequent: { duration_ms: 400000 } },
+      { no: "13", next: { duration_ms: 365988 } },
+    ],
+  };
+  const { services } = formatBusArrivals(payload, "07371");
+  assert.equal(services[0].next_min, null);
+  assert.equal(services[0].subsequent_min, 7);
+  assert.equal(services[1].next_min, 6);
+});

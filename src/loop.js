@@ -24,7 +24,10 @@ export async function runLoop(history, message, env) {
   const messages = [
     { role: "system", content: buildSystemPrompt() },
     ...history,
-    { role: "user", content: message },
+    {
+      role: "user",
+      content: `${message}\n\n(Current time: ${new Date().toISOString()})`,
+    },
   ];
 
   // One session id per turn, shared by every model call in this loop run,

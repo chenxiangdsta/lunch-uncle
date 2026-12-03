@@ -11,6 +11,8 @@ export const CT_HUB_2 = { latitude: 1.3115, longitude: 103.8615 };
 
 const SEARCH_RADIUS_METRES = 800;
 const MAX_PLACES = 10;
+const MAX_BUS_SERVICES = 8;
+const TOOL_TIMEOUT_MS = 8_000;
 const FORECAST_AREA = "Kallang";
 
 const PLACES_URL = "https://places.googleapis.com/v1/places:searchText";
@@ -124,6 +126,7 @@ async function findLunchPlaces({ query, open_now = false }, env) {
         "places.id,places.displayName,places.location,places.rating,places.currentOpeningHours",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TOOL_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -171,7 +174,7 @@ export function haversineMetres(a, b) {
 // ---------------------------------------------------------------------------
 
 async function getRainForecast() {
-  const res = await fetch(FORECAST_URL);
+  const res = await fetch(FORECAST_URL, { signal: AbortSignal.timeout(TOOL_TIMEOUT_MS) });
   if (!res.ok) {
     return { error: `Forecast API returned ${res.status}` };
   }
@@ -200,7 +203,7 @@ export function formatForecast(payload, area) {
 
 async function getBusArrivals({ stop_code }) {
   const url = `${BUS_URL}?id=${encodeURIComponent(stop_code)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(TOOL_TIMEOUT_MS) });
   if (!res.ok) {
     return { error: `Bus API returned ${res.status}` };
   }
@@ -214,11 +217,15 @@ export function formatBusArrivals(payload, stopCode) {
   const services = payload?.services ?? [];
   return {
     stop_code: stopCode,
-    services: services.map((s) => ({
-      service: s.no,
-      next_min: minutesFromNow(s.next),
-      subsequent_min: minutesFromNow(s.subsequent),
-    })),
+    services: services
+      .map((s) => ({
+        service: s.no,
+        next_min: minutesFromNow(s.next),
+        subsequent_min: minutesFromNow(s.subsequent),
+      }))
+      // Drop services with nothing still to come (buses already left).
+      .filter((s) => s.next_min !== null || s.subsequent_min !== null)
+      .slice(0, MAX_BUS_SERVICES),
   };
 }
 
@@ -226,5 +233,9 @@ function minutesFromNow(arrival) {
   if (!arrival || typeof arrival.duration_ms !== "number") {
     return null;
   }
-  return Math.max(0, Math.round(arrival.duration_ms / 60000));
+  // Negative means the bus has already left.
+  if (arrival.duration_ms < 0) {
+    return null;
+  }
+  return Math.round(arrival.duration_ms / 60000);
 }

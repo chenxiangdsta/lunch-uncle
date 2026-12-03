@@ -20,7 +20,7 @@ How you work:
  * Build the system prompt for one request.
  */
 export function buildSystemPrompt() {
-  const requestId = crypto.randomUUID();
-  const now = new Date().toISOString();
-  return `Request ${requestId} at ${now}. ${PERSONA}`;
+  // Keep this static so providers can cache the prefix. The current time is
+  // added as a later message by the loop.
+  return PERSONA;
 }
